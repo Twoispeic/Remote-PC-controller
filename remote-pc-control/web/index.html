@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Remote PC Control</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header>
+    <h1>Remote PC Control</h1>
+    <div id="connection-status" class="status disconnected">Disconnected</div>
+  </header>
+
+  <main>
+    <section class="panel">
+      <h2>Agents</h2>
+      <ul id="agent-list" class="agent-list">
+        <li class="empty">No agents connected</li>
+      </ul>
+    </section>
+
+    <section class="panel" id="control-panel" hidden>
+      <h2>Control: <span id="selected-agent-name">—</span></h2>
+
+      <nav class="tabs">
+        <button class="tab active" data-tab="processes">Processes</button>
+        <button class="tab" data-tab="screen">Screen</button>
+        <button class="tab" data-tab="keylog">Keylogger</button>
+        <button class="tab" data-tab="webcam">Webcam</button>
+        <button class="tab" data-tab="power">Power</button>
+        <button class="tab" data-tab="files">Files</button>
+      </nav>
+
+      <div class="tab-content active" id="tab-processes">
+        <div class="toolbar">
+          <button id="btn-refresh-processes">Refresh</button>
+          <input id="start-command" type="text" placeholder="Command to start (e.g. notepad)">
+          <button id="btn-start-process">Start</button>
+        </div>
+        <table>
+          <thead>
+            <tr><th>PID</th><th>Name</th><th>Action</th></tr>
+          </thead>
+          <tbody id="process-table"></tbody>
+        </table>
+      </div>
+
+      <div class="tab-content" id="tab-screen">
+        <div class="toolbar">
+          <button id="btn-screenshot">Capture Screen</button>
+          <label><input type="checkbox" id="auto-screenshot"> Auto (2s)</label>
+        </div>
+        <img id="screen-image" alt="Screen capture">
+      </div>
+
+      <div class="tab-content" id="tab-keylog">
+        <div class="toolbar">
+          <button id="btn-keylog-start">Start</button>
+          <button id="btn-keylog-stop">Stop</button>
+          <button id="btn-keylog-clear">Clear</button>
+        </div>
+        <pre id="keylog-output"></pre>
+      </div>
+
+      <div class="tab-content" id="tab-webcam">
+        <div class="toolbar">
+          <button id="btn-webcam">Capture</button>
+        </div>
+        <img id="webcam-image" alt="Webcam capture">
+      </div>
+
+      <div class="tab-content" id="tab-power">
+        <div class="toolbar">
+          <button id="btn-shutdown" class="danger">Shutdown</button>
+          <button id="btn-restart" class="danger">Restart</button>
+        </div>
+        <p class="hint">Target PC will shut down or restart after 5 seconds.</p>
+      </div>
+
+      <div class="tab-content" id="tab-files">
+        <div class="toolbar">
+          <input id="file-path" type="text" placeholder="Directory path">
+          <button id="btn-list-files">Browse</button>
+        </div>
+        <ul id="file-list" class="file-list"></ul>
+        <div class="upload-area">
+          <input id="upload-path" type="text" placeholder="Save to path on remote PC">
+          <input id="upload-file" type="file">
+          <button id="btn-upload">Upload</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/app.js"></script>
+</body>
+</html>

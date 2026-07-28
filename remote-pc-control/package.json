@@ -1,0 +1,19 @@
+{
+  "name": "remote-pc-control",
+  "version": "1.0.0",
+  "description": "Web app to remotely control a PC over LAN (course project)",
+  "private": true,
+  "scripts": {
+    "gateway": "node gateway/src/index.js",
+    "agent": "node agent/src/index.js",
+    "start": "node gateway/src/index.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "node-global-key-listener": "^0.3.0",
+    "ps-list": "^8.1.1",
+    "screenshot-desktop": "^1.15.0",
+    "uuid": "^10.0.0",
+    "ws": "^8.18.0"
+  }
+}
