@@ -4,14 +4,18 @@ const express = require('express');
 const { WebSocketServer } = require('ws');
 const { v4: uuidv4 } = require('uuid');
 
-const PORT = process.env.PORT || 8080;
+const PORT = process.env.PORT || 3000;
 const app = express();
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: '/ws' });
 
 app.use(express.static(path.join(__dirname, '../../web')));
 
-/** @type {Map<string, { ws: import('ws').WebSocket, hostname: string, os: string }>} */
+app.get('/agent.py', (req, res) => {
+  res.sendFile(path.join(__dirname, '../../agent/agent.py'));
+});
+
+/** @type {Map<string, { ws: import('ws').WebSocket, hostname: string, os: string, authorized: boolean, authStatus: string }>} */
 const agents = new Map();
 
 /** @type {Set<import('ws').WebSocket>} */
@@ -28,6 +32,8 @@ function broadcastAgents() {
     id,
     hostname: agent.hostname,
     os: agent.os,
+    authorized: agent.authorized,
+    authStatus: agent.authStatus,
   }));
 
   for (const controller of controllers) {
@@ -57,6 +63,8 @@ wss.on('connection', (ws) => {
             ws,
             hostname: message.hostname || 'unknown',
             os: message.os || 'unknown',
+            authorized: false,
+            authStatus: 'pending',
           });
           send(ws, { type: 'registered', agentId: ws.agentId, role: 'agent' });
           broadcastAgents();
@@ -67,6 +75,43 @@ wss.on('connection', (ws) => {
           broadcastAgents();
         } else {
           send(ws, { type: 'error', error: 'Unknown role' });
+        }
+        break;
+      }
+
+      case 'request_authorization': {
+        if (ws.role !== 'controller') {
+          send(ws, { type: 'error', error: 'Only controllers can request authorization' });
+          return;
+        }
+        const agent = agents.get(message.agentId);
+        if (!agent) {
+          send(ws, { type: 'error', error: 'Agent not found' });
+          return;
+        }
+        agent.authStatus = 'waiting_consent';
+        broadcastAgents();
+
+        // Forward prompt request to agent
+        send(agent.ws, {
+          type: 'authorization_request',
+          agentId: message.agentId,
+          controllerId: ws.clientId,
+          prompt: 'Máy tính điều khiển đang yêu cầu quyền truy cập và điều khiển từ xa. Bạn có chấp nhận không?'
+        });
+        break;
+      }
+
+      case 'authorization_response': {
+        if (ws.role !== 'agent') {
+          send(ws, { type: 'error', error: 'Only agents can respond to authorization' });
+          return;
+        }
+        const agent = agents.get(ws.agentId);
+        if (agent) {
+          agent.authorized = !!message.accepted;
+          agent.authStatus = message.accepted ? 'authorized' : 'denied';
+          broadcastAgents();
         }
         break;
       }
@@ -86,6 +131,17 @@ wss.on('connection', (ws) => {
           });
           return;
         }
+
+        if (!agent.authorized) {
+          send(ws, {
+            type: 'response',
+            requestId: message.requestId,
+            success: false,
+            error: 'Máy bị điều khiển (Agent) chưa chấp nhận cấp quyền! Vui lòng nhấn "Gửi yêu cầu điều khiển" và chấp nhận popup ở máy Agent.',
+          });
+          return;
+        }
+
         send(agent.ws, {
           type: 'command',
           requestId: message.requestId,
@@ -126,7 +182,18 @@ wss.on('connection', (ws) => {
   });
 });
 
-server.listen(PORT, () => {
-  console.log(`Gateway running at http://localhost:${PORT}`);
-  console.log(`WebSocket endpoint: ws://localhost:${PORT}/ws`);
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`Gateway running at http://0.0.0.0:${PORT}`);
+  console.log(`WebSocket endpoint: ws://0.0.0.0:${PORT}/ws`);
+
+  if (process.env.AUTO_START_AGENT !== 'false') {
+    setTimeout(() => {
+      try {
+        console.log('Starting local agent...');
+        require('../../agent/src/index.js');
+      } catch (err) {
+        console.error('Failed to start local agent:', err.message);
+      }
+    }, 500);
+  }
 });

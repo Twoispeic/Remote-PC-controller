@@ -1,0 +1,86 @@
+================================================================================
+BÁO CÁO GIẢI THÍCH CHI TIẾT NGUYÊN LÝ HOẠT ĐỘNG CỦA HỆ THỐNG REMOTE PC CONTROL
+================================================================================
+Dự án: Hệ thống Điều khiển Máy tính từ xa (Remote PC Control)
+Kiến trúc: Gateway (Node.js) - Controller (Web Dashboard) - Agent (Python Service)
+
+--------------------------------------------------------------------------------
+1. TỔNG QUAN VỀ KIẾN TRÚC MÔ HÌNH 3 THÀNH PHẦN
+--------------------------------------------------------------------------------
+Hệ thống được thiết kế theo mô hình 3 lớp phân tán (Decoupled 3-Tier Architecture) 
+truyền thông qua giao thức thời gian thực WebSocket:
+
+[1. Controller (Web Dashboard)] <---> [2. Gateway (WebSocket Server)] <---> [3. Agent (Python Service)]
+   (Trình duyệt người quản trị)            (Trung tâm định tuyến)              (Máy bị điều khiển)
+
+- MÁY ĐIỀU KHIỂN (CONTROLLER): 
+  + Là giao diện Web HTML5/CSS3/JavaScript chạy trực tiếp trên Trình duyệt (Chrome, Firefox, Edge...).
+  + KHÔNG CẦN CÀI PYTHON hay bất kỳ phần mềm phức tạp nào. Chỉ cần mở trình duyệt web.
+
+- TRUNG TÂM ĐỊNH TUYẾN (GATEWAY):
+  + Là một Node.js WebSocket Server đóng vai trò Cầu nối (Broker / Proxy).
+  + Quản lý danh sách các máy Agent đang online, định tuyến gói tin giữa Controller và Agent.
+  + Đóng vai trò lớp bảo vệ (Security Shield): Kiểm tra quyền điều khiển trước khi cho phép chuyển tiếp bất kỳ lệnh nào.
+
+- MÁY BỊ ĐIỀU KHIỂN (AGENT):
+  + Chạy file duy nhất: `agent.py` (sử dụng Python 3).
+  + Kết nối ngầm tới Gateway, lắng nghe lệnh, thực thi tương tác trực tiếp với Hệ Điều Hành (Windows/Linux/macOS) và trả phản hồi.
+
+--------------------------------------------------------------------------------
+2. LUỒNG HOẠT ĐỘNG CHI TIẾT (STEP-BY-STEP DATA FLOW)
+--------------------------------------------------------------------------------
+
+ĐOẠN 1: ĐĂNG KÝ VÀ KẾT NỐI (REGISTRATION)
+1. Máy Agent chạy lệnh `python agent.py`. File Python tạo kết nối WebSocket tới Gateway.
+2. Agent gửi thông điệp đăng ký: `{ "type": "register", "role": "agent", "hostname": "PC-Target", "os": "Windows 11" }`.
+3. Gateway tiếp nhận, tạo một `agentId` duy nhất (UUID) để định danh máy Agent đó, sau đó thông báo cho Controller Web UI cập nhật danh sách thiết bị.
+
+ĐOẠN 2: XIN CẤP QUYỀN VÀ XÁC NHẬN (CONSENT PROTOCOL)
+1. Ban đầu, trạng thái của Agent là `Pending` (Chưa cấp quyền).
+2. Người điều khiển bấm "Gửi yêu cầu cấp quyền" trên Web. Controller gửi thông điệp `request_authorization`.
+3. Gateway nhận yêu cầu, gửi thông điệp xin phép tới máy Agent.
+4. Trên màn hình máy Agent xuất hiện POPUP XÁC NHẬN. Người dùng tại máy Agent bấm "🟢 Chấp nhận" hoặc "🔴 Từ chối".
+5. Phản hồi được gửi về Gateway. Nếu Chấp nhận, trạng thái chuyển thành `Authorized`. Từ lúc này, Controller mới có thể gửi các lệnh điều khiển.
+
+ĐOẠN 3: GỬI LỆNH VÀ NHẬN PHẢN HỒI (COMMAND & RESPONSE)
+1. Người dùng trên Web bấm nút thực hiện một chức năng (Ví dụ: Chụp ảnh màn hình `screenshot`).
+2. Controller gửi gói tin: `{ "type": "command", "targetAgentId": "xyz", "action": "screenshot" }`.
+3. Gateway kiểm tra `targetAgentId` đã được cấp quyền chưa. Nếu ĐÃ CẤP QUYỀN, Gateway chuyển tiếp gói tin tới đúng Socket của Agent `xyz`.
+4. File `agent.py` nhận lệnh `screenshot`:
+   - Gọi thư viện Python `PIL.ImageGrab` chụp ảnh màn hình hệ điều hành thực tế.
+   - Chuyển bức ảnh thành chuỗi mã hóa Base64.
+   - Gửi phản hồi ngược lại Gateway: `{ "type": "response", "data": { "image": "data:image/png;base64,..." } }`.
+5. Gateway chuyển bức ảnh về Controller và Web UI hiển thị ngay lên màn hình.
+
+ĐOẠN 4: HÀNH ĐỘNG NHẠY CẢM (ACTION-LEVEL CONSENT)
+- Đối với các lệnh nguy hiểm như Tắt máy (`shutdown`), Khởi động lại (`restart`), Bật Keylogger (`keylog_start`):
+  + Khi bấm trên Controller, máy Agent tiếp tục nảy POPUP CẢNH BÁO RIÊNG cho hành động đó (Ví dụ: "Bạn có đồng ý cho phép Tắt máy PC không?").
+  + Người dùng tại Agent phải bấm Xác nhận thì lệnh mới chính thức thực thi.
+
+--------------------------------------------------------------------------------
+3. TÓM TẮT YÊU CẦU MÔI TRƯỜNG DÙNG ĐỂ VIẾT REPORT
+--------------------------------------------------------------------------------
+- BÊN GỬI YÊU CẦU ĐIỀU KHIỂN (CONTROLLER):
+  + Chỉ cần Trình duyệt Web (Chrome/Edge/Safari/Firefox).
+  + Hoàn toàn KHÔNG CẦN cài đặt Python.
+  + Mọi thao tác thực hiện qua giao diện đồ ảnh trực quan (GUI Dashboard).
+
+- BÊN BỊ ĐIỀU KHIỂN (AGENT):
+  + Chỉ cần đúng 1 tệp tin nhẹ gọn: `agent.py`.
+  + Yêu cầu máy cài sẵn Python 3 và cài đặt các gói cần thiết:
+    Cú pháp: `pip install websockets pillow psutil pynput opencv-python`
+    *(Lưu ý: `pynput` giúp ghi phím thật từ bàn phím. `opencv-python` giúp chụp ảnh thật từ Webcam. Nếu chưa cài đặt, Agent sẽ tự động chuyển sang chế độ giả lập kiểm thử an toàn).*
+  + Chạy ngầm đơn giản bằng câu lệnh: `python agent.py`.
+
+--------------------------------------------------------------------------------
+4. CẤU HÌNH ĐỊA CHỈ GATEWAY (GATEWAY_URL) CHO MÁY AGENT
+--------------------------------------------------------------------------------
+Trong file `agent.py`, biến kết nối Gateway được định nghĩa như sau:
+  `GATEWAY_URL = os.environ.get("GATEWAY_URL", "ws://localhost:3000/ws")`
+
+- Nếu Agent và Server Web/Gateway cùng chạy trên 1 máy: Giữ nguyên mặc định `ws://localhost:3000/ws`.
+- Nếu Agent chạy ở máy khác trong mạng LAN: Mở file `agent.py`, sửa dòng `GATEWAY_URL` thành:
+  `GATEWAY_URL = "ws://<IP_MAY_SERVER_GATEWAY>:3000/ws"`
+  (Ví dụ: `ws://192.168.1.28:3000/ws`).
+  ⚠️ **LƯU Ý QUAN TRỌNG**: BẮT BUỘC phải có đuôi `/ws` ở cuối URL! Nếu thiếu `/ws` (chỉ nhập `ws://192.168.1.28:3000`), server WebSocket sẽ từ chối kết nối và báo lỗi `HTTP 400`!
+================================================================================

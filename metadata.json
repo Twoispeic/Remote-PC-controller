@@ -1,0 +1,6 @@
+{
+  "name": "Remote PC Control",
+  "description": "Web app to remotely control a PC over LAN with process management, file browser, keylogger, screen capture, and system controls",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Remote PC Control - Đồ Án Lập Trình Web</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Remote PC Control</h1>
+      <p class="subtitle">Đồ án Lập trình Ứng dụng Web • Mô hình Controller - Gateway - Agent</p>
+    </div>
+    <div id="connection-status" class="status disconnected">Disconnected</div>
+  </header>
+
+  <main>
+    <section class="panel">
+      <div class="panel-header">
+        <h2>Danh sách Máy Bị Điều Khiển (Agents)</h2>
+      </div>
+      <ul id="agent-list" class="agent-list">
+        <li class="empty">No agents connected</li>
+      </ul>
+      <div class="agent-sim-toggle">
+        <button id="btn-open-agent-sim" class="btn-secondary">💻 Mở Popup Xác Nhận Máy Agent</button>
+      </div>
+    </section>
+
+    <section class="panel" id="control-panel" hidden>
+      <div class="control-header">
+        <h2>Bảng Điều Khiển: <span id="selected-agent-name">—</span></h2>
+        <span id="auth-badge" class="auth-badge pending">🟡 Chưa cấp quyền</span>
+      </div>
+
+      <!-- Banner Cấp Quyền / Authorization Request -->
+      <div id="auth-banner" class="auth-banner warning">
+        <div class="auth-banner-content">
+          <span class="auth-icon">⚠️</span>
+          <div>
+            <strong id="auth-banner-title">Cần quyền điều khiển!</strong>
+            <p id="auth-banner-desc">Máy bị điều khiển (Agent) cần chấp nhận yêu cầu kết nối trên Popup trước khi thực hiện lệnh.</p>
+          </div>
+        </div>
+        <button id="btn-request-auth" class="btn-primary">🔑 Gửi Yêu Cầu Cấp Quyền</button>
+      </div>
+
+      <nav class="tabs">
+        <button class="tab active" data-tab="processes">1. App/Process</button>
+        <button class="tab" data-tab="screen">2. Màn hình</button>
+        <button class="tab" data-tab="keylog">3. Keylogger</button>
+        <button class="tab" data-tab="webcam">4. Webcam</button>
+        <button class="tab" data-tab="power">5. Tắt/Reset PC</button>
+        <button class="tab" data-tab="files">6. Copy Files</button>
+      </nav>
+
+      <div class="tab-content active" id="tab-processes">
+        <div class="toolbar">
+          <button id="btn-refresh-processes">Refresh List</button>
+          <input id="start-command" type="text" placeholder="Tên tiến trình / Lệnh (ví dụ: notepad, calc)">
+          <button id="btn-start-process">Khởi chạy</button>
+        </div>
+        <table>
+          <thead>
+            <tr><th>PID</th><th>Tên tiến trình (Process)</th><th>Thao tác</th></tr>
+          </thead>
+          <tbody id="process-table"></tbody>
+        </table>
+      </div>
+
+      <div class="tab-content" id="tab-screen">
+        <div class="toolbar">
+          <button id="btn-screenshot">Chụp Màn Hình</button>
+          <label><input type="checkbox" id="auto-screenshot"> Tự động chụp (mỗi 2s)</label>
+        </div>
+        <img id="screen-image" alt="Screen capture preview">
+      </div>
+
+      <div class="tab-content" id="tab-keylog">
+        <div class="toolbar" style="gap: 0.5rem; flex-wrap: wrap; align-items: center;">
+          <button id="btn-keylog-start" class="btn-primary">▶️ Bắt đầu Ghi Phím</button>
+          <button id="btn-keylog-stop" class="btn-secondary">⏹️ Dừng Ghi</button>
+          <button id="btn-keylog-clear" class="btn-secondary">🧹 Xóa Log</button>
+          <span id="keylog-status" style="margin-left: auto; font-size: 0.85rem; color: var(--muted);">Chưa bắt đầu ghi phím.</span>
+        </div>
+        <pre id="keylog-output" style="background: #0f172a; border: 1px solid var(--border); border-radius: 8px; padding: 1rem; color: #38bdf8; font-family: monospace; height: 320px; overflow-y: auto; margin-top: 0.75rem; white-space: pre-wrap; word-break: break-all;" placeholder="Các phím gõ từ máy Agent sẽ lập tức xuất hiện tại đây..."></pre>
+      </div>
+
+      <div class="tab-content" id="tab-webcam">
+        <div class="toolbar" style="gap: 1rem; align-items: center; flex-wrap: wrap;">
+          <button id="btn-webcam" class="btn-primary">📸 Chụp Ảnh Webcam</button>
+          <label style="display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--text); cursor: pointer; user-select: none;">
+            <input id="auto-webcam" type="checkbox">
+            Tự động chụp webcam liên tục (mỗi 3s)
+          </label>
+          <span id="webcam-status" style="font-size: 0.85rem; color: var(--muted); margin-left: auto;"></span>
+        </div>
+        <div class="webcam-preview-box" style="margin-top: 0.75rem; background: #0f172a; border: 1px solid var(--border); border-radius: 8px; padding: 0.5rem; text-align: center; min-height: 280px; display: flex; align-items: center; justify-content: center;">
+          <img id="webcam-image" alt="Webcam capture preview" style="max-width: 100%; max-height: 420px; border-radius: 6px; display: none; object-fit: contain;">
+          <div id="webcam-placeholder" style="color: var(--muted); font-size: 0.9rem; padding: 2rem;">
+            📷 Nhấn "Chụp Ảnh Webcam" hoặc tích chọn tự động để xem ảnh camera chụp trực tiếp từ máy Agent.
+          </div>
+        </div>
+      </div>
+
+      <div class="tab-content" id="tab-power">
+        <div class="toolbar">
+          <button id="btn-shutdown" class="danger">Shutdown PC</button>
+          <button id="btn-restart" class="danger">Restart PC</button>
+        </div>
+        <p class="hint">Cảnh báo: Máy Agent sẽ thực hiện đếm ngược 5 giây trước khi tắt hoặc khởi động lại.</p>
+      </div>
+
+      <div class="tab-content" id="tab-files">
+        <div class="file-nav-bar">
+          <div class="toolbar flex-nowrap" style="margin-bottom: 0.5rem; gap: 0.5rem;">
+            <button id="btn-file-up" title="Lên thư mục cha" class="btn-secondary">⬆️ Lên Thư Mục Cha</button>
+            <input id="file-path" type="text" placeholder="Đường dẫn thư mục (VD: C:\Users hoặc /home/user)" style="flex: 1;">
+            <button id="btn-list-files">🔍 Xem Thư Mục</button>
+          </div>
+          <div class="quick-paths" style="display: flex; gap: 0.5rem; margin-bottom: 0.75rem; flex-wrap: wrap; align-items: center;">
+            <span class="hint" style="font-weight: 500;">Đi nhanh:</span>
+            <button class="btn-quick-path" data-path="HOME">🏠 Home</button>
+            <button class="btn-quick-path" data-path="ROOT">💻 Drive Root (C:\ hoặc /)</button>
+            <button class="btn-quick-path" data-path="DESKTOP">🖥️ Desktop</button>
+            <button class="btn-quick-path" data-path="DOWNLOADS">📁 Downloads</button>
+            <input id="file-search" type="text" placeholder="🔎 Tìm nhanh file trong mục này..." style="margin-left: auto; min-width: 180px; padding: 0.3rem 0.6rem; font-size: 0.8rem;">
+          </div>
+        </div>
+
+        <div id="file-status-bar" style="margin-bottom: 0.5rem; font-size: 0.85rem; color: #38bdf8; display: none;"></div>
+
+        <div class="file-table-wrapper" style="border: 1px solid var(--border); border-radius: 8px; max-height: 380px; overflow-y: auto; background: var(--bg); margin-bottom: 1rem;">
+          <table class="file-table">
+            <thead>
+              <tr style="position: sticky; top: 0; background: var(--surface); z-index: 1;">
+                <th style="width: 50%; text-align: left; padding: 0.6rem;">Tên Tệp / Thư Mục</th>
+                <th style="width: 20%; text-align: left; padding: 0.6rem;">Dung Lượng</th>
+                <th style="width: 30%; text-align: right; padding: 0.6rem;">Thao Tác</th>
+              </tr>
+            </thead>
+            <tbody id="file-list-body">
+              <tr>
+                <td colspan="3" style="text-align: center; color: var(--muted); padding: 1.5rem;">Nhấn "Xem Thư Mục" hoặc chọn một địa điểm để duyệt file.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="upload-area-box" style="background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 0.85rem; margin-top: 0.5rem;">
+          <h4 style="font-size: 0.9rem; margin-bottom: 0.5rem; color: #f3f4f6;">📤 Tải file từ máy Controller lên máy Agent</h4>
+          <div class="upload-controls" style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
+            <input id="upload-file" type="file" style="flex: 1; min-width: 200px;">
+            <input id="upload-path" type="text" placeholder="Đường dẫn lưu trên Agent (tự động điền theo thư mục hiện tại)" style="flex: 1.5; min-width: 220px;">
+            <button id="btn-upload" class="btn-success">🚀 Tải Lên Agent</button>
+          </div>
+          <div id="upload-status" style="margin-top: 0.5rem; font-size: 0.8rem; color: var(--muted);"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Agent Consent Popup Modal (Simulating Agent Machine Dialog) -->
+  <div id="agent-consent-modal" class="modal-backdrop" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <span class="window-dot red"></span>
+        <span class="window-dot yellow"></span>
+        <span class="window-dot green"></span>
+        <h3>🖥️ MÁY TÍNH BỊ ĐIỀU KHIỂN (AGENT) — POPUP XÁC NHẬN</h3>
+      </div>
+      <div class="modal-body">
+        <div class="consent-box">
+          <div class="consent-icon" id="popup-icon">🔔</div>
+          <h4 id="popup-title">YÊU CẦU ĐIỀU KHIỂN TỪ XA</h4>
+          <p class="consent-text" id="popup-desc">
+            Thiết bị điều khiển (Browser Controller) từ xa đang yêu cầu kết nối và thực thi lệnh trên PC của bạn.
+          </p>
+          <div class="consent-details">
+            <div><strong>Tên Máy Agent:</strong> <span id="popup-agent-name">Local Agent</span></div>
+            <div><strong>Thao tác yêu cầu:</strong> <span id="popup-action-name" style="color:#eab308; font-weight:600;">Cấp quyền kết nối hệ thống</span></div>
+            <div><strong>Trạng thái:</strong> <span id="popup-consent-status">Đang chờ bạn xác nhận trên màn hình...</span></div>
+          </div>
+          <p class="consent-prompt" id="popup-prompt-text"><strong>Bạn có chấp nhận cho phép thiết bị này điều khiển không?</strong></p>
+          <div class="consent-actions">
+            <button id="btn-consent-accept" class="btn-success">🟢 Chấp nhận (Accept)</button>
+            <button id="btn-consent-decline" class="btn-danger">🔴 Từ chối (Decline)</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-close-modal" class="btn-secondary">Đóng cửa sổ mô phỏng</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
